@@ -3,8 +3,8 @@
 package main
 
 import (
-	"bufio"
 	"fmt"
+	"github.com/eiannone/keyboard"
 	"github.com/olekukonko/tablewriter"
 	"golang.org/x/sys/windows/registry"
 	"log"
@@ -194,52 +194,74 @@ func (d DeviceInstance) getWheelDirection() int {
 func main() {
 	InfoLogger.Println("Starting up")
 
-	rootDevices := listRootDevices()
-
-	configurable := loadDeviceInstances(rootDevices)
-
-	if len(configurable) == 0 {
-		fmt.Println("No configurable mouse devices found.")
-		fmt.Println("This could mean:")
-		fmt.Println("  - No mice are connected")
-		fmt.Println("  - The program doesn't have administrator privileges")
-		fmt.Println("  - Your mice don't support the FlipFlopWheel registry setting")
-		ErrorLogger.Panic("No configurable devices found")
-	}
-
-	printDevicesTable(configurable)
-
-	fmt.Println("Which device you want to flip?")
-	fmt.Print("Please enter the index: ")
-
-	scanner := bufio.NewScanner(os.Stdin)
-	if !scanner.Scan() {
-		if err := scanner.Err(); err != nil {
-			ErrorLogger.Panicf("Failed to read input: %v", err)
-		}
-		ErrorLogger.Panic("No input provided")
-	}
-
-	line := scanner.Text()
-	trimmedInput := strings.TrimSpace(line)
-
-	if trimmedInput == "" {
-		ErrorLogger.Panic("Empty input provided")
-	}
-
-	DebugLogger.Println("User input:", trimmedInput)
-
-	instanceIndex, err := strconv.Atoi(trimmedInput)
+	err := keyboard.Open()
 	if err != nil {
-		ErrorLogger.Panicf("Invalid index format: %v", err)
+		ErrorLogger.Panicf("Failed to initialize keyboard: %v", err)
 	}
+	defer keyboard.Close()
 
-	if instanceIndex < 0 || instanceIndex >= len(configurable) {
-		ErrorLogger.Panicf("Index out of range. Expected 0..%d, but received %d", len(configurable)-1, instanceIndex)
+	selectedIndex := 0
+
+	for {
+		rootDevices := listRootDevices()
+		configurable := loadDeviceInstances(rootDevices)
+
+		if len(configurable) == 0 {
+			fmt.Println("No configurable mouse devices found.")
+			fmt.Println("This could mean:")
+			fmt.Println("  - No mice are connected")
+			fmt.Println("  - The program doesn't have administrator privileges")
+			fmt.Println("  - Your mice don't support the FlipFlopWheel registry setting")
+			ErrorLogger.Panic("No configurable devices found")
+		}
+
+		// Ensure selectedIndex is within bounds
+		if selectedIndex >= len(configurable) {
+			selectedIndex = len(configurable) - 1
+		}
+		if selectedIndex < 0 {
+			selectedIndex = 0
+		}
+
+		clearScreen()
+		printInteractiveDevicesTable(configurable, selectedIndex)
+		fmt.Println("\nControls:")
+		fmt.Println("  ↑/↓ - Navigate")
+		fmt.Println("  Enter - Flip selected device")
+		fmt.Println("  Q - Quit")
+
+		char, key, err := keyboard.GetKey()
+		if err != nil {
+			ErrorLogger.Panicf("Failed to read keyboard input: %v", err)
+		}
+
+		switch key {
+		case keyboard.KeyArrowUp:
+			if selectedIndex > 0 {
+				selectedIndex--
+			}
+		case keyboard.KeyArrowDown:
+			if selectedIndex < len(configurable)-1 {
+				selectedIndex++
+			}
+		case keyboard.KeyEnter:
+			instance := configurable[selectedIndex]
+			clearScreen()
+			toggleWheel(instance)
+			fmt.Println("\nPress any key to continue...")
+			keyboard.GetKey()
+		}
+
+		if char == 'q' || char == 'Q' {
+			clearScreen()
+			fmt.Println("Exiting...")
+			break
+		}
 	}
+}
 
-	instance := configurable[instanceIndex]
-	toggleWheel(instance)
+func clearScreen() {
+	fmt.Print("\033[H\033[2J")
 }
 
 func toggleWheel(instance DeviceInstance) {
@@ -317,6 +339,53 @@ func printDevicesTable(configurable []DeviceInstance) {
 	table.SetHeader([]string{"Index", "Friendly name", "Device ID", "Device Instance Id", "Wheel direction"})
 	table.SetBorder(false)
 	table.Render()
+}
+
+func printInteractiveDevicesTable(configurable []DeviceInstance, selectedIndex int) {
+	fmt.Println("Configurable devices:")
+	fmt.Println()
+
+	// Print header
+	fmt.Printf("%-6s %-30s %-30s %-25s %-12s\n",
+		"Index", "Friendly name", "Device ID", "Instance ID", "Wheel")
+	fmt.Println(strings.Repeat("-", 105))
+
+	// Print devices with selection indicator
+	for i, device := range configurable {
+		wheelDirectionString := WheelDirectionToString(device.getWheelDirection())
+
+		// Add selection indicator
+		indicator := "  "
+		if i == selectedIndex {
+			indicator = "> "
+		}
+
+		// Highlight selected row
+		if i == selectedIndex {
+			fmt.Printf("\033[7m%s%-4d %-30s %-30s %-25s %-12s\033[0m\n",
+				indicator,
+				i,
+				truncateString(device.getFriendlyName(), 30),
+				truncateString(device.parent.id, 30),
+				truncateString(device.id, 25),
+				wheelDirectionString)
+		} else {
+			fmt.Printf("%s%-4d %-30s %-30s %-25s %-12s\n",
+				indicator,
+				i,
+				truncateString(device.getFriendlyName(), 30),
+				truncateString(device.parent.id, 30),
+				truncateString(device.id, 25),
+				wheelDirectionString)
+		}
+	}
+}
+
+func truncateString(s string, maxLen int) string {
+	if len(s) <= maxLen {
+		return s
+	}
+	return s[:maxLen-3] + "..."
 }
 
 func (d DeviceInstance) GetDevicePath() string {
