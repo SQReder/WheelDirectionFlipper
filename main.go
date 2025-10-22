@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"github.com/olekukonko/tablewriter"
 	"golang.org/x/sys/windows/registry"
-	"log"
 	"os"
 	"strconv"
 	"strings"
@@ -114,31 +113,6 @@ func listRootDevices() []Device {
 	}
 
 	return result
-}
-
-func (d *DeviceInstance) isFlippable() bool {
-	log.Println("Checking subdevice ", d)
-
-	deviceParamsPath := d.getDeviceParamsPath()
-	key, err := registry.OpenKey(registry.LOCAL_MACHINE, deviceParamsPath, registry.READ)
-	panicOnError(err, "Open Device parameters")
-	defer key.Close()
-
-	stat, err := key.Stat()
-	panicOnError(err, "Device parameters stat")
-
-	valueCount := stat.ValueCount
-
-	if valueCount == 0 {
-		return false
-	}
-
-	names, err := key.ReadValueNames(int(valueCount))
-	panicOnError(err, "Read value names")
-
-	haveFlipValue := contains(names, "FlipFlopWheel")
-
-	return haveFlipValue
 }
 
 func (d *DeviceInstance) getDeviceParamsPath() string {
