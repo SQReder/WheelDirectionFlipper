@@ -3,7 +3,7 @@ module github.com/SQReder/WheelDirectionFlipper
 go 1.24.7
 
 require (
-	github.com/olekukonko/tablewriter v1.1.0
+	github.com/olekukonko/tablewriter v0.0.5
 	golang.org/x/sys v0.37.0
 )
 
