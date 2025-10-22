@@ -346,8 +346,9 @@ func printInteractiveDevicesTable(configurable []DeviceInstance, selectedIndex i
 	fmt.Println()
 
 	// Print header
-	fmt.Printf("%-6s %-40s %-20s\n", "Index", "Friendly name", "Wheel direction")
-	fmt.Println(strings.Repeat("-", 70))
+	fmt.Printf("%-6s %-30s %-30s %-25s %-12s\n",
+		"Index", "Friendly name", "Device ID", "Instance ID", "Wheel")
+	fmt.Println(strings.Repeat("-", 105))
 
 	// Print devices with selection indicator
 	for i, device := range configurable {
@@ -361,16 +362,20 @@ func printInteractiveDevicesTable(configurable []DeviceInstance, selectedIndex i
 
 		// Highlight selected row
 		if i == selectedIndex {
-			fmt.Printf("\033[7m%s%-4d %-40s %-20s\033[0m\n",
+			fmt.Printf("\033[7m%s%-4d %-30s %-30s %-25s %-12s\033[0m\n",
 				indicator,
 				i,
-				truncateString(device.getFriendlyName(), 40),
+				truncateString(device.getFriendlyName(), 30),
+				truncateString(device.parent.id, 30),
+				truncateString(device.id, 25),
 				wheelDirectionString)
 		} else {
-			fmt.Printf("%s%-4d %-40s %-20s\n",
+			fmt.Printf("%s%-4d %-30s %-30s %-25s %-12s\n",
 				indicator,
 				i,
-				truncateString(device.getFriendlyName(), 40),
+				truncateString(device.getFriendlyName(), 30),
+				truncateString(device.parent.id, 30),
+				truncateString(device.id, 25),
 				wheelDirectionString)
 		}
 	}
