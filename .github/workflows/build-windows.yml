@@ -1,0 +1,56 @@
+name: Build Windows App
+
+on:
+  push:
+    branches: [ main, master, develop ]
+  pull_request:
+    branches: [ main, master, develop ]
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    name: Build for Windows
+    runs-on: windows-latest
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Set up Go
+      uses: actions/setup-go@v5
+      with:
+        go-version: '1.21'
+        cache: true
+
+    - name: Get dependencies
+      run: go mod download
+
+    - name: Build Windows executable
+      run: go build -v -o WheelDirectionFlipper.exe .
+      env:
+        GOOS: windows
+        GOARCH: amd64
+
+    - name: Test build
+      run: go test -v ./...
+      continue-on-error: true
+
+    - name: Upload Windows executable
+      uses: actions/upload-artifact@v4
+      with:
+        name: WheelDirectionFlipper-windows-amd64
+        path: WheelDirectionFlipper.exe
+        retention-days: 30
+
+    - name: Build Windows ARM64 executable
+      run: go build -v -o WheelDirectionFlipper-arm64.exe .
+      env:
+        GOOS: windows
+        GOARCH: arm64
+
+    - name: Upload Windows ARM64 executable
+      uses: actions/upload-artifact@v4
+      with:
+        name: WheelDirectionFlipper-windows-arm64
+        path: WheelDirectionFlipper-arm64.exe
+        retention-days: 30
